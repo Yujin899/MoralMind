@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MolarMind - Dental Quiz Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .theme-transition {
+            transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        
+        .power-up-notification {
+            animation: slideInRight 0.3s ease-out;
+        }
+        
+        .power-up-notification.slide-out {
+            animation: slideOutRight 0.3s ease-in;
+        }
+        
+        .correct-answer-highlight {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+        
+        .power-up-button {
+            transition: all 0.2s ease;
+        }
+        
+        .power-up-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        
+        .power-up-button:active {
+            transform: translateY(0);
+        }
+        
+        /* Ensure profile modal is hidden by default */
+        #profileModal {
+            display: none !important;
+        }
+        
+        #profileModal:not(.hidden) {
+            display: flex !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen theme-transition bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <!-- Navigation -->
+    <nav class="bg-white dark:bg-gray-800 shadow-lg theme-transition">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex items-center">
+                    <i class="fas fa-tooth text-xl sm:text-2xl text-blue-600 mr-2 sm:mr-3"></i>
+                    <h1 class="text-lg sm:text-xl font-bold">MolarMind</h1>
+                </div>
+                
+                <!-- Desktop User Info -->
+                <div class="hidden md:flex items-center space-x-4">
+                    <div id="userInfo" class="hidden flex items-center space-x-4">
+                        <!-- User Stats -->
+                        <div class="flex items-center space-x-3 bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2">
+                            <div class="text-center">
+                                <div id="userLevel" class="text-sm font-bold text-blue-600">Level 1</div>
+                                <div class="text-xs text-gray-500">Level</div>
+                            </div>
+                            <div class="text-center">
+                                <div id="userGold" class="text-sm font-bold text-yellow-600">50 🪙</div>
+                                <div class="text-xs text-gray-500">Gold</div>
+                            </div>
+                            <div class="text-center">
+                                <div id="userTitle" class="text-sm font-bold text-purple-600">Novice Student</div>
+                                <div class="text-xs text-gray-500">Title</div>
+                            </div>
+                        </div>
+                        
+                        <!-- User Avatar -->
+                        <div id="userAvatar" class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold cursor-pointer hover:bg-blue-700 transition-colors">
+                            <!-- Avatar will be set here -->
+                        </div>
+                        
+                        <!-- Sign Out -->
+                        <button id="signOutBtn" class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 theme-transition">
+                            Sign Out
+                        </button>
+                    </div>
+                    <button id="signInBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 theme-transition">
+                        <i class="fab fa-google mr-2"></i>
+                        Sign In with Google
+                    </button>
+                </div>
+                
+                <!-- Mobile User Info -->
+                <div class="md:hidden flex items-center space-x-2">
+                    <div id="userInfoMobile" class="hidden flex items-center space-x-2">
+                        <!-- Mobile User Stats (simplified) -->
+                        <div class="flex items-center space-x-2 bg-gray-100 dark:bg-gray-700 rounded-lg px-2 py-1">
+                            <div class="text-center">
+                                <div id="userLevelMobile" class="text-xs font-bold text-blue-600">L1</div>
+                            </div>
+                            <div class="text-center">
+                                <div id="userGoldMobile" class="text-xs font-bold text-yellow-600">50🪙</div>
+                            </div>
+                        </div>
+                        
+                        <!-- User Avatar -->
+                        <div id="userAvatarMobile" class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold cursor-pointer hover:bg-blue-700 transition-colors text-sm">
+                            <!-- Avatar will be set here -->
+                        </div>
+                        
+                        <!-- Sign Out -->
+                        <button id="signOutBtnMobile" class="px-2 py-1 bg-red-500 text-white rounded text-xs hover:bg-red-600 theme-transition">
+                            Out
+                        </button>
+                    </div>
+                    <button id="signInBtnMobile" class="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 theme-transition">
+                        <i class="fab fa-google mr-1"></i>
+                        Sign In
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Welcome Section -->
+        <div class="text-center mb-12">
+            <h2 class="text-4xl font-bold mb-4">Welcome to MolarMind</h2>
+            <p class="text-lg text-gray-600 dark:text-gray-400">Test your dental knowledge with our comprehensive quiz platform</p>
+        </div>
+
+        <!-- Sign In Required Message -->
+        <div id="signInRequired" class="text-center py-16">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 max-w-md mx-auto">
+                <i class="fas fa-lock text-6xl text-blue-500 mb-6"></i>
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">Sign In Required</h3>
+                <p class="text-gray-600 dark:text-gray-300 mb-6">
+                    Please sign in with Google to access quizzes, leaderboards, and all features.
+                </p>
+                <button id="signInBtnMain" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center justify-center">
+                    <i class="fab fa-google mr-2"></i>
+                    Sign in with Google
+                </button>
+                <div class="mt-4 text-center">
+                    <div class="flex items-center justify-center text-sm text-gray-600 dark:text-gray-400">
+                        <i class="fas fa-shield-alt mr-2 text-green-500"></i>
+                        <span>You'll stay signed in for 30 days</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content (Hidden until signed in) -->
+        <div id="mainContent" class="hidden">
+        <!-- Global Leaderboard Table -->
+        <div class="mb-12">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">
+                        <i class="fas fa-trophy text-yellow-500 mr-2"></i>
+                        Global Leaderboard
+                    </h3>
+                    <button id="refreshLeaderboardBtn" class="px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
+                        <i class="fas fa-sync-alt mr-1"></i>Refresh
+                    </button>
+                </div>
+                <div id="globalLeaderboardContent">
+                    <div class="text-center py-8">
+                        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                        <p class="text-gray-600 dark:text-gray-400">Loading leaderboard...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shop Section -->
+        <div class="mb-12">
+            <div class="bg-gradient-to-r from-purple-600 to-blue-600 rounded-xl shadow-lg p-6 text-white">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">
+                        <i class="fas fa-store text-yellow-300 mr-2"></i>
+                        Power-Up Shop
+                    </h3>
+                    <div class="text-right">
+                        <div class="text-2xl font-bold text-yellow-300" id="shopGold">50 🪙</div>
+                        <div class="text-sm opacity-75">Your Gold</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Skip Question -->
+                    <div class="bg-white bg-opacity-20 rounded-lg p-4 text-center">
+                        <div class="text-2xl mb-2">⏭️</div>
+                        <h4 class="font-semibold mb-1">Skip Question</h4>
+                        <p class="text-sm opacity-75 mb-2">Skip any question</p>
+                        <div class="text-yellow-300 font-bold mb-2">15 🪙</div>
+                        <button class="w-full bg-green-500 hover:bg-green-600 text-white py-1 rounded text-sm" onclick="buyPowerUp('skipQuestion', 15)">
+                            Buy
+                        </button>
+                    </div>
+                    
+                    <!-- Answer -->
+                    <div class="bg-white bg-opacity-20 rounded-lg p-4 text-center">
+                        <div class="text-2xl mb-2">💡</div>
+                        <h4 class="font-semibold mb-1">Answer</h4>
+                        <p class="text-sm opacity-75 mb-2">Get the correct answer</p>
+                        <div class="text-yellow-300 font-bold mb-2">10 🪙</div>
+                        <button class="w-full bg-green-500 hover:bg-green-600 text-white py-1 rounded text-sm" onclick="buyPowerUp('answer', 10)">
+                            Buy
+                        </button>
+                    </div>
+                    
+                    <!-- Time Extension -->
+                    <div class="bg-white bg-opacity-20 rounded-lg p-4 text-center">
+                        <div class="text-2xl mb-2">⏰</div>
+                        <h4 class="font-semibold mb-1">Time Extension</h4>
+                        <p class="text-sm opacity-75 mb-2">+5 minutes</p>
+                        <div class="text-yellow-300 font-bold mb-2">12 🪙</div>
+                        <button class="w-full bg-green-500 hover:bg-green-600 text-white py-1 rounded text-sm" onclick="buyPowerUp('timeExtension', 12)">
+                            Buy
+                        </button>
+                    </div>
+                    
+                    <!-- Double XP -->
+                    <div class="bg-white bg-opacity-20 rounded-lg p-4 text-center">
+                        <div class="text-2xl mb-2">⚡</div>
+                        <h4 class="font-semibold mb-1">Double XP</h4>
+                        <p class="text-sm opacity-75 mb-2">2x XP for next quiz</p>
+                        <div class="text-yellow-300 font-bold mb-2">25 🪙</div>
+                        <button class="w-full bg-green-500 hover:bg-green-600 text-white py-1 rounded text-sm" onclick="buyPowerUp('doubleXP', 25)">
+                            Buy
+                        </button>
+                    </div>
+                    
+                    <!-- Double Gold -->
+                    <div class="bg-white bg-opacity-20 rounded-lg p-4 text-center">
+                        <div class="text-2xl mb-2">💰</div>
+                        <h4 class="font-semibold mb-1">Double Gold</h4>
+                        <p class="text-sm opacity-75 mb-2">2x Gold for next quiz</p>
+                        <div class="text-yellow-300 font-bold mb-2">20 🪙</div>
+                        <button class="w-full bg-green-500 hover:bg-green-600 text-white py-1 rounded text-sm" onclick="buyPowerUp('doubleGold', 20)">
+                            Buy
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subject Cards Grid -->
+        <div id="subjectsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Subjects will be loaded dynamically from Firestore -->
+            <div id="loadingSubjects" class="col-span-full text-center py-8">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p class="text-gray-600 dark:text-gray-400">Loading subjects...</p>
+            </div>
+        </div>
+        </div> <!-- End of mainContent -->
+    </main>
+
+    <!-- Modals -->
+    <!-- Quiz List Modal -->
+    <div id="quizListModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 id="quizListTitle" class="text-2xl font-bold"></h3>
+                        <button id="closeQuizListModal" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="quizList" class="space-y-3">
+                        <!-- Quiz items will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Profile Modal -->
+    <div id="profileModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50" style="display: none !important;">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-2xl font-bold">Profile</h3>
+                        <button id="closeProfileModal" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+                    <div id="profileContent">
+                        <!-- Profile content will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Loading Page -->
+    <div id="mainLoadingPage" class="fixed inset-0 bg-gray-50 dark:bg-gray-900 z-50">
+        <div class="flex items-center justify-center min-h-screen">
+            <div class="text-center">
+                <!-- Logo -->
+                <div class="mb-8">
+                    <i class="fas fa-tooth text-6xl text-blue-600 mb-4"></i>
+                    <h1 class="text-4xl font-bold text-gray-900 dark:text-white">MolarMind</h1>
+                    <p class="text-lg text-gray-600 dark:text-gray-400 mt-2">Dental Knowledge Platform</p>
+                </div>
+                
+                <!-- Loading Animation -->
+                <div class="mb-8">
+                    <div class="animate-spin rounded-full h-16 w-16 border-4 border-blue-200 border-t-blue-600 mx-auto mb-4"></div>
+                    <p class="text-xl text-gray-700 dark:text-gray-300">Loading your experience...</p>
+                </div>
+                
+                <!-- Loading Steps -->
+                <div class="max-w-md mx-auto">
+                    <div id="loadingSteps" class="space-y-3">
+                        <div class="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm">
+                            <span class="text-gray-700 dark:text-gray-300">Initializing system...</span>
+                            <div id="step1" class="w-4 h-4 rounded-full bg-gray-300"></div>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm">
+                            <span class="text-gray-700 dark:text-gray-300">Loading subjects...</span>
+                            <div id="step2" class="w-4 h-4 rounded-full bg-gray-300"></div>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm">
+                            <span class="text-gray-700 dark:text-gray-300">Loading leaderboard...</span>
+                            <div id="step3" class="w-4 h-4 rounded-full bg-gray-300"></div>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-white dark:bg-gray-800 rounded-lg shadow-sm">
+                            <span class="text-gray-700 dark:text-gray-300">Preparing interface...</span>
+                            <div id="step4" class="w-4 h-4 rounded-full bg-gray-300"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Spinner (for individual operations) -->
+    <div id="loadingSpinner" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen">
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-8 text-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p class="text-lg">Loading...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/firebase-config.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/quiz.js"></script>
+    <script src="js/leaderboard.js"></script>
+    <script src="js/app.js"></script>
+    
+    <script>
+        // Simple subjects loading - inline fix
+        async function loadSubjects() {
+            const subjectsGrid = document.getElementById('subjectsGrid');
+            console.log('🔄 Starting to load subjects...');
+            
+            try {
+                // Show loading
+                subjectsGrid.innerHTML = `
+                    <div class="col-span-full text-center py-8">
+                        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                        <p class="text-gray-600 dark:text-gray-400">Loading subjects...</p>
+                    </div>
+                `;
+                console.log('📱 Loading spinner shown');
+                
+                // Wait for Firebase to be ready
+                let attempts = 0;
+                while (typeof db === 'undefined' && attempts < 50) {
+                    console.log('⏳ Waiting for Firebase...', attempts);
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    attempts++;
+                }
+                
+                if (typeof db === 'undefined') {
+                    throw new Error('Firebase not available');
+                }
+                
+                console.log('✅ Firebase ready, fetching subjects...');
+                
+                // Fetch subjects
+                const snapshot = await db.collection('subjects').get();
+                console.log('📊 Found', snapshot.size, 'subjects');
+                
+                if (snapshot.empty) {
+                    console.log('❌ No subjects found');
+                    subjectsGrid.innerHTML = `
+                        <div class="col-span-full text-center py-8">
+                            <i class="fas fa-book text-4xl text-gray-400 mb-4"></i>
+                            <h3 class="text-xl font-semibold text-gray-600 dark:text-gray-400 mb-2">No Subjects Available</h3>
+                            <p class="text-gray-500 dark:text-gray-500">Subjects will appear here once they are added by an admin.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Clear and render subjects
+                subjectsGrid.innerHTML = '';
+                console.log('🎨 Starting to render subjects...');
+                
+                snapshot.forEach((doc, index) => {
+                    const subject = doc.data();
+                    console.log(`📝 Rendering subject ${index + 1}:`, subject.name, '(ID:', doc.id, ')');
+                    
+                    const subjectCard = document.createElement('div');
+                    subjectCard.className = 'subject-card bg-white dark:bg-gray-800 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:-translate-y-1';
+                    subjectCard.setAttribute('data-subject', doc.id);
+                    
+                    subjectCard.innerHTML = `
+                        <div class="p-6">
+                            <div class="text-center">
+                                <i class="fas fa-book text-4xl text-blue-500 mb-4"></i>
+                                <h3 class="text-xl font-semibold mb-2">${subject.name}</h3>
+                                <p class="text-gray-600 dark:text-gray-400 text-sm">${subject.description || 'Test your knowledge'}</p>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Add click handler
+                    subjectCard.addEventListener('click', () => {
+                        console.log('🖱️ Subject clicked:', subject.name);
+                        if (window.quizManager) {
+                            window.quizManager.showQuizList(doc.id);
+                        } else {
+                            alert('Please sign in to access quizzes.');
+                        }
+                    });
+                    
+                    subjectsGrid.appendChild(subjectCard);
+                });
+                
+                console.log('✅ All subjects rendered successfully!');
+                
+                // Mark subjects loading as complete
+                if (window.loadingManager) {
+                    window.loadingManager.completeStep('subjects');
+                }
+                
+            } catch (error) {
+                console.error('❌ Error loading subjects:', error);
+                subjectsGrid.innerHTML = `
+                    <div class="col-span-full text-center py-8">
+                        <i class="fas fa-exclamation-triangle text-4xl text-red-400 mb-4"></i>
+                        <h3 class="text-xl font-semibold text-red-600 dark:text-red-400 mb-2">Error Loading Subjects</h3>
+                        <p class="text-gray-500 dark:text-gray-500">${error.message}</p>
+                        <button onclick="loadSubjects()" class="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            Try Again
+                        </button>
+                    </div>
+                `;
+            }
+        }
+        
+        // Power-up purchase function
+        function buyPowerUp(powerUpType, cost) {
+            console.log('Buying power-up:', powerUpType, 'Cost:', cost);
+            console.log('Game manager available:', !!window.gameManager);
+            console.log('User stats available:', !!(window.gameManager && window.gameManager.userStats));
+            
+            if (window.gameManager) {
+                if (window.gameManager.userStats) {
+                    console.log('Current gold:', window.gameManager.userStats.gold);
+                }
+                const success = window.gameManager.buyPowerUp(powerUpType, cost);
+                console.log('Purchase success:', success);
+                updateShopGold();
+            } else {
+                alert('Game system not available. Please refresh the page.');
+            }
+        }
+
+        // Update shop gold display
+        function updateShopGold() {
+            const shopGoldElement = document.getElementById('shopGold');
+            if (shopGoldElement && window.gameManager) {
+                const gold = window.gameManager.getGold();
+                shopGoldElement.textContent = `${gold} 🪙`;
+            }
+        }
+
+        // Debug function to check game system status
+        function debugGameSystem() {
+            console.log('=== Game System Debug ===');
+            console.log('Game Manager:', window.gameManager);
+            console.log('Auth Manager:', window.authManager);
+            console.log('Current User:', window.authManager ? window.authManager.getCurrentUser() : 'Not available');
+            console.log('User Stats:', window.gameManager ? window.gameManager.userStats : 'Not available');
+            if (window.gameManager && window.gameManager.userStats) {
+                console.log('Gold:', window.gameManager.userStats.gold);
+                console.log('Level:', window.gameManager.userStats.level);
+                console.log('Power-ups:', window.gameManager.userStats.powerUps);
+            }
+        }
+
+        // Make debug function available globally
+        window.debugGameSystem = debugGameSystem;
+
+        // Force initialize game system
+        function forceInitGameSystem() {
+            if (window.gameManager) {
+                window.gameManager.forceInitialize();
+            } else {
+                alert('Game manager not available yet. Please wait a moment and try again.');
+            }
+        }
+
+        // Make force init function available globally
+        window.forceInitGameSystem = forceInitGameSystem;
+
+        // Loading Manager
+        class LoadingManager {
+            constructor() {
+                this.steps = {
+                    system: false,
+                    subjects: false,
+                    leaderboard: false,
+                    interface: false
+                };
+                this.mainLoadingPage = document.getElementById('mainLoadingPage');
+                this.init();
+            }
+
+            init() {
+                // Mark system initialization as complete
+                this.completeStep('system');
+            }
+
+            completeStep(stepName) {
+                if (this.steps.hasOwnProperty(stepName)) {
+                    this.steps[stepName] = true;
+                    this.updateStepUI(stepName);
+                    console.log(`✅ Loading step completed: ${stepName}`);
+                    
+                    // Check if all steps are complete
+                    if (this.allStepsComplete()) {
+                        this.hideLoadingPage();
+                    }
+                }
+            }
+
+            updateStepUI(stepName) {
+                const stepMap = {
+                    system: 'step1',
+                    subjects: 'step2',
+                    leaderboard: 'step3',
+                    interface: 'step4'
+                };
+                
+                const stepElement = document.getElementById(stepMap[stepName]);
+                if (stepElement) {
+                    stepElement.className = 'w-4 h-4 rounded-full bg-green-500';
+                }
+            }
+
+            allStepsComplete() {
+                return Object.values(this.steps).every(step => step === true);
+            }
+
+            hideLoadingPage() {
+                if (this.mainLoadingPage) {
+                    setTimeout(() => {
+                        this.mainLoadingPage.style.opacity = '0';
+                        this.mainLoadingPage.style.transition = 'opacity 0.5s ease-out';
+                        setTimeout(() => {
+                            this.mainLoadingPage.style.display = 'none';
+                        }, 500);
+                    }, 1000); // Show completion for 1 second
+                }
+            }
+        }
+
+        // Initialize loading manager
+        window.loadingManager = new LoadingManager();
+
+        // Load subjects when page loads (only if user is signed in)
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🚀 DOM loaded, checking authentication...');
+            
+            // Get profile modal element once
+            const profileModal = document.getElementById('profileModal');
+            const closeProfileModal = document.getElementById('closeProfileModal');
+            
+            // Ensure profile modal is hidden on page load
+            if (profileModal) {
+                profileModal.classList.add('hidden');
+                profileModal.style.display = 'none';
+                console.log('✅ Profile modal hidden on page load');
+            }
+            
+            // Only load subjects if user is signed in
+            if (window.authManager && window.authManager.getCurrentUser()) {
+                console.log('User is signed in, loading subjects...');
+                loadSubjects();
+            } else {
+                console.log('User not signed in, skipping subjects loading');
+                // Mark subjects as complete if user not signed in
+                window.loadingManager.completeStep('subjects');
+                window.loadingManager.completeStep('leaderboard');
+                window.loadingManager.completeStep('interface');
+            }
+            
+            // Profile modal event listeners
+            if (closeProfileModal) {
+                closeProfileModal.addEventListener('click', () => {
+                    if (profileModal) {
+                        profileModal.classList.add('hidden');
+                        profileModal.style.display = 'none';
+                    }
+                });
+            }
+            
+            if (profileModal) {
+                profileModal.addEventListener('click', (e) => {
+                    if (e.target === profileModal) {
+                        profileModal.classList.add('hidden');
+                        profileModal.style.display = 'none';
+                    }
+                });
+            }
+
+            // Update shop gold periodically
+            setInterval(updateShopGold, 1000);
+        });
+    </script>
+</body>
+</html>

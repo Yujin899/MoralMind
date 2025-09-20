@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MolarMind Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-tooth text-2xl text-blue-600 mr-3"></i>
+                    <h1 class="text-xl font-bold">MolarMind Admin</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span id="adminEmail" class="text-sm text-gray-600"></span>
+                    <button id="signOutBtn" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
+                        Sign Out
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Login Section -->
+        <div id="loginSection" class="max-w-md mx-auto">
+            <div class="bg-white rounded-lg shadow-lg p-8">
+                <h2 class="text-2xl font-bold text-center mb-6">Admin Login</h2>
+                <p class="text-center text-gray-600 mb-6">Sign in with your admin Google account</p>
+                <button id="adminSignInBtn" class="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    <i class="fab fa-google mr-2"></i>
+                    Sign In with Google
+                </button>
+                <div id="loginError" class="mt-4 text-red-600 text-center hidden"></div>
+            </div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div id="adminPanel" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Add Subject -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-xl font-semibold mb-4">Add New Subject</h3>
+                    <form id="subjectForm">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Subject ID</label>
+                            <input type="text" id="subjectId" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., microbiology" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Subject Name</label>
+                            <input type="text" id="subjectName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Microbiology" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                            <input type="text" id="subjectDescription" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Study of microorganisms" required>
+                        </div>
+                        <button type="submit" class="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                            Add Subject
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Add Quiz -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-xl font-semibold mb-4">Add New Quiz</h3>
+                    <form id="quizForm">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Subject</label>
+                            <select id="quizSubject" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select Subject</option>
+                            </select>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Quiz ID</label>
+                            <input type="text" id="quizId" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., lec3" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Quiz Title</label>
+                            <input type="text" id="quizTitle" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Lecture 3: Cell Structure" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                            <input type="text" id="quizDescription" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Basic concepts of cell biology" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Time Limit (minutes)</label>
+                            <input type="number" id="quizTimeLimit" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="30" min="1" max="180" value="30">
+                            <p class="text-xs text-gray-500 mt-1">Leave empty for default 30 minutes</p>
+                        </div>
+                        <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                            Add Quiz
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Upload Questions JSON -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-xl font-semibold mb-4">Upload Questions JSON</h3>
+                    <form id="questionsForm">
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Select Quiz</label>
+                            <select id="questionsQuiz" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select Quiz</option>
+                            </select>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">JSON File</label>
+                            <input type="file" id="questionsFile" accept=".json" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        </div>
+                        <button type="submit" class="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+                            Upload Questions
+                        </button>
+                    </form>
+                    <div class="mt-4 p-4 bg-gray-50 rounded-lg">
+                        <h4 class="font-semibold mb-2">JSON Format Example:</h4>
+                        <pre class="text-sm text-gray-600"><code>{
+  "questions": [
+    {
+      "question": "What is the powerhouse of the cell?",
+      "options": ["Nucleus", "Mitochondria", "Ribosome", "Golgi"],
+      "correctAnswer": 1
+    }
+  ]
+}</code></pre>
+                    </div>
+                </div>
+
+
+                <!-- Current Data -->
+                <div class="bg-white rounded-lg shadow-lg p-6">
+                    <h3 class="text-xl font-semibold mb-4">Current Data</h3>
+                    <div id="dataDisplay" class="space-y-2">
+                        <!-- Data will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/firebase-config.js"></script>
+    <script>
+        class AdminPanel {
+            constructor() {
+                this.currentUser = null;
+                this.init();
+            }
+
+            init() {
+                // Set up event listeners
+                document.getElementById('adminSignInBtn').addEventListener('click', () => this.signIn());
+                document.getElementById('signOutBtn').addEventListener('click', () => this.signOut());
+                document.getElementById('subjectForm').addEventListener('submit', (e) => this.addSubject(e));
+                document.getElementById('quizForm').addEventListener('submit', (e) => this.addQuiz(e));
+                document.getElementById('questionsForm').addEventListener('submit', (e) => this.uploadQuestions(e));
+
+                // Listen for auth state changes
+                auth.onAuthStateChanged((user) => {
+                    this.currentUser = user;
+                    this.updateUI();
+                });
+            }
+
+            async signIn() {
+                try {
+                    const provider = new firebase.auth.GoogleAuthProvider();
+                    const result = await auth.signInWithPopup(provider);
+                    
+                    // Check if user is admin
+                    const isAdmin = await this.checkAdminStatus(result.user.uid);
+                    if (!isAdmin) {
+                        alert('You are not authorized to access the admin panel.');
+                        await auth.signOut();
+                        return;
+                    }
+                } catch (error) {
+                    console.error('Sign in error:', error);
+                    document.getElementById('loginError').textContent = 'Sign in failed: ' + error.message;
+                    document.getElementById('loginError').classList.remove('hidden');
+                }
+            }
+
+            async checkAdminStatus(uid) {
+                try {
+                    const userDoc = await db.collection('users').doc(uid).get();
+                    if (userDoc.exists) {
+                        return userDoc.data().isAdmin || false;
+                    } else {
+                        // Create user document and make them admin
+                        await db.collection('users').doc(uid).set({
+                            isAdmin: true,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        return true;
+                    }
+                } catch (error) {
+                    console.error('Error checking admin status:', error);
+                    return false;
+                }
+            }
+
+            async signOut() {
+                try {
+                    await auth.signOut();
+                } catch (error) {
+                    console.error('Sign out error:', error);
+                }
+            }
+
+            updateUI() {
+                if (this.currentUser) {
+                    document.getElementById('loginSection').classList.add('hidden');
+                    document.getElementById('adminPanel').classList.remove('hidden');
+                    document.getElementById('adminEmail').textContent = this.currentUser.email;
+                    this.loadSubjects();
+                    this.loadQuizzes();
+                } else {
+                    document.getElementById('loginSection').classList.remove('hidden');
+                    document.getElementById('adminPanel').classList.add('hidden');
+                }
+            }
+
+            async loadSubjects() {
+                try {
+                    const snapshot = await db.collection('subjects').get();
+                    const subjectSelect = document.getElementById('quizSubject');
+                    subjectSelect.innerHTML = '<option value="">Select Subject</option>';
+                    
+                    snapshot.forEach(doc => {
+                        const option = document.createElement('option');
+                        option.value = doc.id;
+                        option.textContent = doc.data().name;
+                        subjectSelect.appendChild(option);
+                    });
+                } catch (error) {
+                    console.error('Error loading subjects:', error);
+                }
+            }
+
+            async loadQuizzes() {
+                try {
+                    const snapshot = await db.collection('subjects').get();
+                    const quizSelect = document.getElementById('questionsQuiz');
+                    quizSelect.innerHTML = '<option value="">Select Quiz</option>';
+                    
+                    for (const subjectDoc of snapshot.docs) {
+                        const quizzesSnapshot = await db.collection('subjects').doc(subjectDoc.id).collection('quizzes').get();
+                        quizzesSnapshot.forEach(quizDoc => {
+                            const option = document.createElement('option');
+                            option.value = `${subjectDoc.id}/${quizDoc.id}`;
+                            option.textContent = `${subjectDoc.data().name} - ${quizDoc.data().title}`;
+                            quizSelect.appendChild(option);
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error loading quizzes:', error);
+                }
+            }
+
+            async addSubject(e) {
+                e.preventDefault();
+                try {
+                    const subjectId = document.getElementById('subjectId').value;
+                    const subjectName = document.getElementById('subjectName').value;
+                    const subjectDescription = document.getElementById('subjectDescription').value;
+
+                    await db.collection('subjects').doc(subjectId).set({
+                        name: subjectName,
+                        description: subjectDescription
+                    });
+
+                    alert('Subject added successfully!');
+                    document.getElementById('subjectForm').reset();
+                    this.loadSubjects();
+                } catch (error) {
+                    console.error('Error adding subject:', error);
+                    alert('Error adding subject: ' + error.message);
+                }
+            }
+
+            async addQuiz(e) {
+                e.preventDefault();
+                try {
+                    const subjectId = document.getElementById('quizSubject').value;
+                    const quizId = document.getElementById('quizId').value;
+                    const quizTitle = document.getElementById('quizTitle').value;
+                    const quizDescription = document.getElementById('quizDescription').value;
+                    const timeLimit = parseInt(document.getElementById('quizTimeLimit').value) || 30;
+
+                    await db.collection('subjects').doc(subjectId).collection('quizzes').doc(quizId).set({
+                        title: quizTitle,
+                        description: quizDescription,
+                        timeLimit: timeLimit,
+                        questionCount: 0,
+                        questions: []
+                    });
+
+                    alert('Quiz added successfully!');
+                    document.getElementById('quizForm').reset();
+                    this.loadQuizzes();
+                } catch (error) {
+                    console.error('Error adding quiz:', error);
+                    alert('Error adding quiz: ' + error.message);
+                }
+            }
+
+            async uploadQuestions(e) {
+                e.preventDefault();
+                try {
+                    const file = document.getElementById('questionsFile').files[0];
+                    const quizPath = document.getElementById('questionsQuiz').value;
+                    
+                    if (!file || !quizPath) {
+                        alert('Please select a file and quiz.');
+                        return;
+                    }
+
+                    const text = await file.text();
+                    const data = JSON.parse(text);
+                    
+                    if (!data.questions || !Array.isArray(data.questions)) {
+                        alert('Invalid JSON format. Please check the example.');
+                        return;
+                    }
+
+                    const [subjectId, quizId] = quizPath.split('/');
+                    
+                    await db.collection('subjects').doc(subjectId).collection('quizzes').doc(quizId).update({
+                        questions: data.questions,
+                        questionCount: data.questions.length
+                    });
+
+                    alert('Questions uploaded successfully!');
+                    document.getElementById('questionsForm').reset();
+                } catch (error) {
+                    console.error('Error uploading questions:', error);
+                    alert('Error uploading questions: ' + error.message);
+                }
+            }
+
+        }
+
+        // Initialize admin panel when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            new AdminPanel();
+        });
+    </script>
+</body>
+</html>
